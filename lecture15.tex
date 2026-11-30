@@ -1,0 +1,106 @@
+\documentclass{ximera}
+\begin{document}
+
+    \title{Lecture 20}
+    
+    \begin{abstract} 
+        - Introduction to iterative methods
+    \end{abstract}
+    \maketitle
+
+\textit{This section follows 6.5 in Demmel}
+
+The most basic iterative methods are 
+\begin{itemize}
+    \item Jacobi's
+    \item Gauss-Seidel
+    \item successive overrelaxation (SOR($\omega$))
+    \item Chebyshev acceleration with symmetric successive overrelaxation (SSOR($\omega$))
+\end{itemize}
+
+First, let's start with a definition:
+\begin{definition}
+    A splitting of a matrix $A$ is a decomposition $A = M-K$ where $M$ is nonsingular.
+\end{definition}
+
+Let $Ax = Mx-Kx = b$, and therefore $Mx = Kx+b$, or $x = M^{-1}Kx+M^{-1}b = Rx+c$.  So we can take $x_{m+1} = Rx_m+c$ as our iterative method.  Let's see when it converges.  
+\begin{lemma}
+    Let $\|\cdot\|$ be any operator norm.  If $\|R\|<1$, then $x_{m+1} = Rx_m+c$ converges for any $x_0$.
+\end{lemma}
+\begin{proof}
+    Subtract $x = Rx+c$ from $x_{m+1}=Rx_m+c$ to get $x_{m+1}-x = R(x_m-x).$  Then, using our norm inequalities,
+    \begin{align}
+        \|x_{m+1}-x\|\leq \|R\|\|x_m-x\| \leq \|R\|^{m+1}\|x_0-x\|,
+    \end{align}
+    which converges to $0$ since $\|R\|<1$.
+\end{proof}
+In this case, $R$ is called a \textit{contraction} map.
+
+Our ultimate convergence criterion will depend on the following property of $R$.
+
+\begin{definition}
+    The spectral radius of $R$ is $\rho(R) := \max|\lambda|$, where the max is taken over all eigenvalues $\lambda$ of $R$.
+\end{definition}
+
+\begin{lemma}
+    For all operator norms $\rho(R) \leq \|R\|$.  For all $R$ and for all $\epsilon > 0$, there is an operator norm $\|\cdot \|_*$ such that $\|R\|_*\leq \rho(R) + \epsilon$.  The norm $\|\cdot\|_*$ depends on both $R$ and $\epsilon$.
+\end{lemma}
+\begin{proof}
+    To show that $\rho(R) \leq \|R\|$ for any operator norm, let $x$ be an eigenvector for $\lambda,$ where $\rho(R) = |\lambda|$.  So, $\|R\| = \max\limits_{y\neq 0} \frac{\|Ry\|}{\|y\|} \geq \frac{\|Rx\|}{\|x\|} = \|\lambda x\|/\|x\| = |\lambda|$.  For the other direction, if you are curious, you may read up on it in Demmel.
+\end{proof}
+
+\begin{theorem}
+    The iteration $x_{m+1} = Rx_m+c$ converges to the solution of $Ax =b$ for all starting vectors if and only if $\rho(R) < 1$.
+\end{theorem}
+\begin{proof}
+    If $\rho(R) \geq 1$, then choose $x_0-x$ to be an eigenvector of $R$ with eigenvalue $\lambda$ where $|\lambda| = \rho(R)$.  Then 
+    \begin{align*}
+        (x_{m+1}-x) = R(x_m-x) = \cdots = R^{m+1}(x_0-x) = \lambda^{m+1}(x_0-x).
+    \end{align*}
+    Therefore, does not approach $0$ (indeed, blows up to infinity).
+
+    If $\rho(R) < 1$, use Lemma 2 to choose an operator norm so that $\|R\|_* < 1,$ then apply Lemma 1.
+\end{proof}
+
+\textit{Jacobi's Method}
+
+Split: $A = D-(\tilde{L}+\tilde{U})$. 
+Denote: $R_J := D^{-1}(\tilde{L}+\tilde{U}) = L+U$ and $c_J := D^{-1}b$.
+
+Algorithm 1
+\begin{align*}
+    &\text{for } j=1\text{ to }n\\
+      &\quad  x_{m+1,j} = \frac{1}{a_{jj}}(b_j - \sum\limits_{k\neq j} a_{jk}x_{m,k})
+\end{align*} 
+
+\textit{Gauss-Seidel}
+
+Motivation: at the $j^{\text{th}}$ step of the loop for Jacobi's method, we have improved value of the first $j-1$ components, so we should use them
+
+Algorithm 2
+\begin{align*}
+    &\text{for } j=1\text{ to }n\\
+      &\quad  x_{m+1,j} = \frac{1}{a_{jj}}(b_j - \sum\limits_{k=1}^{j-1} a_{jk}x_{m+1,k} - \sum\limits_{k=j+1}^{n} a_{jk}x_{m,k})
+\end{align*}
+
+This yields the form
+\begin{align*}
+    x_{m+1} &= (D-\tilde{L})^{-1}\tilde{U} x_m + (D-\tilde{L})^{-1}b
+    \\
+    &=
+    (I-L)^{-1}Ux_m + (I-L)^{-1}D^{-1}b
+\end{align*}
+
+\textit{SOR($\omega$}
+Here, $\omega$ is called the relaxation parameter.  
+
+\begin{align*}
+    (D-\omega \tilde{L})x_{m+1} &= ((1-\omega)D + \omega \tilde{U})x_m + \omega b
+    \\
+    x_{m+1} &= (I-\omega L)^{-1}((1-\omega)I + \omega U)x_m + \omega(I-\omega L)^{-1}D^{-1}b.
+\end{align*}
+
+\end{document}
+
+
+

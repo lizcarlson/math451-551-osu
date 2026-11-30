@@ -1,0 +1,95 @@
+\documentclass{ximera}
+\begin{document}
+
+    \title{Lecture 20}
+    
+    \begin{abstract} 
+        - Krylov subspaces \\
+        - Conjugate gradient (CG) iteration
+    \end{abstract}
+    \maketitle
+
+Iterative methods now open up a new way of understanding and computing solutions to problems.  Notably, let's recall that an iterative method looks like, from last time
+\begin{align*}
+    x_{n+1} = Rx_n+ b
+\end{align*}
+For our first iteration, let $x_0 = 0$ (the methodology will still hold for general $x_0$).  Then, note that
+\begin{align*}
+    x_1 &= b \\
+    x_2 &= Rb + b \\
+    x_3 &= R(Rb+b) + b = R^2b+Rb+b
+    \\
+    &\vdots\\
+    x_{n+1} &= R^nb + R^{n-1}b + \cdots + Rb + b.
+\end{align*}
+This means that $x_1 = b$, whose span is a one-dimensional subspace; trivially,  $x_1 \in \text{span}
+\{b\}$.  Then, $x_2 = Rb + b = (R+I)b$, or trivially $x_2$ lives in $\text{span}
+\{b, Rb\}$.  Then, $x_3$ lives in $\text{span}
+\{b, Rb, R^2b\}$.  Inducting, we can see that $x_{n+1} \in \text{span}
+\{b, Rb, R^2b, \ldots, R^{n-1}b, R^{n}b\}$.  We call these spaces Krylov subspaces of a matrix $R$ and vector $b$, specifically, 
+\begin{definition}
+    The $n^{\text{th}}$ Krylov subspace $\mathcal{K}_n(R,b) = \text{span}\{b, Rb, R^2b, \dots, R^{n-1}b\}$.
+\end{definition}
+
+Note that the iteration, as we said last time, finds the solution to the fixed point problem $x^* = Rx^*+b$, or, rewriting, $(I-R)x^* = b$; notice that this is of the form $Ax^* =b$.  Indeed, then, the Krylov vectors, written explicitly as $x_{n+1} = \sum\limits_{k=0}^n R^kb$, themselves are an approximation of this solution:
+\begin{align*}
+    Ax^*-Ax_n = b - Ax_n = b- (I-R)x_n = b +Rx_n - x_n = x_{n+1} - x_n.
+\end{align*}
+In other words, the step taken in the iteration is exactly the residual $b-Ax_n$.
+
+In general, we will touch on some of the following iterative algorithms, which fit in the following schematic from Trefethen:
+\begin{table}[]
+    \centering
+    \begin{tabular}{c|c|c}
+        & $Ax=b $ & $Ax=\lambda x$ \\ \hline
+         $A=A^*$& CG & Lanczos  \\\hline
+         $A\neq A^*$& GMRES, CGN, BCG & Arnoldi \\\hline 
+    \end{tabular}
+    \caption{Iterative algorithms categorization}
+    \label{tab:TrefSchematic_iterAlgs}
+\end{table}
+
+We will first discuss CG, which stands for conjugate gradient.  Assume $A$ is real, symmetric positive definite.  This means that $x^TAx > 0$ for all $x \neq 0$.  Under this assumption, we can define a norm, as well as an inner product:
+\begin{align*}
+    \langle x, y \rangle = x^TAy, \; \|x\|_A = \sqrt{x^TAx}.
+\end{align*}
+These are called the $A$-inner product and $A$-norm, respectively.  The vector error we are going to consider is $e_nx^*-x_n$, the error from the iteration step from earlier in the lecture.
+
+We begin with a statement of the algorithm, then will analyze (following Trefethen):
+\begin{verbatim}
+    x_0 = 0, r_0 = b, p_0 = r_0
+    for n = 1, 2, 3, ...
+        a_n = (r_{n-1}^Tr_{n-1})/(p_{n-1}^TAp_{n-1})    step length
+        x_n = x_{n-1} +a_n*p_{n-1}      approx solution
+        r_n = r_{n-1} - a_nAp_{n-1}     residual
+        b_n = (r_n^Tr_n)/(r_{n-1}^Tr_{n-1})     improvement this step
+        p_n = r_n + b_np_{n-1}      search direction        
+\end{verbatim}
+
+Note that if $A$ is dense, the most expensive this can get is $\mathcal{O}(m^2)$ at each iteration, but if it is sparse, it might be computed in as few as $\mathcal{O}(m)$ flops per step in the loop.
+
+
+
+% We will first discuss the Arnoldi iteration.
+
+% \begin{definition}
+%     A Hessenberg matrix form is defined to be ``almost" triangular.  The upper form takes the structure:
+%     \begin{align*}
+%         \begin{bmatrix}
+%             a_{11} & a_{12} &a_{13} & \cdots & a_{1n}\\
+%             a_{21} & a_{22} &a_{23}& \cdots & a_{2n} \\
+%             0 & a_{32} & a_{33} & \cdots &a_{3n} \\
+%             \vdots & \ddots & \ddots & \ddots & \vdots \\
+%             0 & \cdots & 0 & a_{n-1,n} & a_{nn}
+%         \end{bmatrix},
+%     \end{align*}
+%     with the lower form taking an analogous structure.
+% \end{definition}
+
+
+
+
+\end{document}
+
+
+

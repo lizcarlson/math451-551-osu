@@ -1,0 +1,215 @@
+\documentclass{ximera}
+
+\begin{document}
+
+    \title{Homework 7}
+    
+    \begin{abstract} Solve the following problems.
+    \\
+    Due Date: Sunday, December 6th, 11:59 pm
+    \end{abstract}
+    \maketitle
+
+Recall:
+A Cholesky factorization of $A$ is a factorization $A = R^*R$ where $R$ is upper triangular with positive diagonal entries.
+
+\begin{exercise}
+
+
+\textit{(Positive polynomials)}
+For which values of $c\in\mathbb{R}$ is $V(x,y) = x^2 + 4xy + c\,y^2$ positive for all $(x,y)\neq(0,0)$?
+Write $V = z^TAz$ with $A$ symmetric, and use the block step
+$A = \begin{bmatrix} a_{11} & w_1^* \\ w_1 & K_1\end{bmatrix}$
+to find the condition on $c$.
+\end{exercise}
+
+\begin{exercise}\textbf{BONUS}
+Let 
+$A = \begin{bmatrix} 4&2&2\\2&5&3\\2&3&6\end{bmatrix}.$
+\begin{enumerate}
+\item Apply the base induction step once. Compute $\sqrt{a_{11}}$, $\frac{1}{\sqrt{a_{11}}}w_1$, and the Schur complement $K_1 - \frac{1}{a_{11}}w_1w_1^*$.
+\item Check that the Schur complement is symmetric with positive diagonal. Then apply the step again to it, and again.
+\item Assemble the upper triangular $R$ with $A = R^*R$ and verify by multiplying.
+\end{enumerate}
+\end{exercise}
+
+\begin{exercise}
+\textit{(Why the induction works.)}
+Let $A = \begin{bmatrix} a_{11} & w_1^* \\ w_1 & K_1\end{bmatrix}$ be HPD. In class we said to verify that $K_1 - \frac{1}{a_{11}}w_1w_1^*$ is HPD. 
+Fix $y\neq 0$ and let $x = \begin{bmatrix} -\frac{1}{a_{11}}w_1^*y \\ y\end{bmatrix}$.
+\begin{enumerate}
+\item Show $x\neq 0$.
+\item Compute $x^*Ax$ and show it equals $y^*\left(K_1 - \frac{1}{a_{11}}w_1w_1^*\right)y$.
+\item Conclude that the Schur complement is positive definite. Is it hermitian?
+\end{enumerate}
+\end{exercise}
+
+\begin{exercise}
+\textit{(When Cholesky fails.)}
+\begin{enumerate}
+\item Let $B = \begin{bmatrix} 1&2\\2&1\end{bmatrix}$. Try the base step on $B$. What goes wrong?
+\item Find an eigenvector of $B$ with a negative eigenvalue, and use it to show directly that $B$ is not positive definite.
+\item Explain, using $e_i^*Ae_i$, why a hermitian matrix with a zero or negative diagonal entry can never have a Cholesky factorization.
+\end{enumerate}
+\end{exercise}
+
+\begin{exercise}
+\textbf{BONUS}
+Suppose $A = R^*R$ where $R$ is square and nonsingular. Show that $A$ is hermitian positive definite.
+(Hint: write $x^*Ax$ in terms of $\|Rx\|_2$.)
+\end{exercise}
+
+\begin{exercise}
+\textit{(Least squares with Cholesky)}
+Let $A = \begin{bmatrix}1&0\\1&1\\1&2\end{bmatrix}$ and $b = \begin{bmatrix}1\\2\\2\end{bmatrix}$.
+\begin{enumerate}
+\item Form $A^TA$ and $A^Tb$. Explain why $A^TA$ is symmetric positive definite whenever $A$ has linearly independent columns.
+\item Compute (by hand) the Cholesky factorization $A^TA = R^TR$.
+\item Solve $R^Ty = A^Tb$ and then $Rx = y$ to find the least squares solution.
+\item Compare your least squares solution to that from Matlab using the backslash command, or the equivalent in Python.
+\end{enumerate}
+\end{exercise}
+
+In the following few exercises, recall that $D$ is the diagonal of $A$, and $-\tilde L$, $-\tilde U$ are its strictly lower and strictly upper triangular parts.
+
+\begin{exercise}
+\textbf{BONUS} \textit{(Splittings and fixed points.)}
+\begin{enumerate}
+\item Let $A = M-K$ be a splitting with $M$ nonsingular and set $R = M^{-1}K$, $c = M^{-1}b$. Show that $x$ solves $Ax=b$ if and only if $x = Rx+c$.
+\item Conclude that if $x_{m+1} = Rx_m+c$ converges to some $x_\infty$, then $Ax_\infty = b$.
+\item Write the Jacobi and Gauss--Seidel iterations in the form $x_{m+1} = Rx_m + c$ by identifying $M$ and $K$ in each case, using $A = D-(\tilde L+\tilde U)$.
+\end{enumerate}
+\end{exercise}
+
+\begin{exercise}
+\textit{(Jacobi vs.\ Gauss--Seidel by hand)}
+Let $A = \begin{bmatrix}4&1\\2&3\end{bmatrix}$, $b = \begin{bmatrix}5\\5\end{bmatrix}$, $x_0 = 0$.
+\begin{enumerate}
+\item Solve $Ax=b$ exactly.
+\item Do two iterations of Jacobi (Algorithm 1) and two of Gauss--Seidel (Algorithm 2). Which is closer to the exact solution after two steps?
+\item Compute $R_J$ and $R_{GS} = (D-\tilde L)^{-1}\tilde U$, and find their eigenvalues and spectral radii.
+\item What is the relationship between $\rho(R_{GS})$ and $\rho(R_J)$ here?
+\end{enumerate}
+\end{exercise}
+
+
+% \begin{problem}
+% \textbf{A second example.}
+% Let $A = \begin{bmatrix}2&-1\\-1&2\end{bmatrix}$.
+% \begin{enumerate}
+% \item Show $A$ is symmetric positive definite using one Cholesky step.
+% \item Compute $R_J$ and $R_{GS}$ and their spectral radii. Does each method converge for every $x_0$? Why?
+% \item Compare $\rho(R_{GS})$ and $\rho(R_J)$ again. Based on this and the previous problem, what do you conjecture? (You do not need to prove it.)
+% \end{enumerate}
+% \end{problem}
+
+\begin{exercise}
+\textbf{BONUS} \textit{(Divergence.)}
+Let $A = \begin{bmatrix}1&2\\2&1\end{bmatrix}$ (the matrix $B$ from the Cholesky failure problem).
+\begin{enumerate}
+\item Compute $R_J$ and $\rho(R_J)$.
+\item Following the proof of the convergence theorem, choose $x_0 - x$ to be an eigenvector of $R_J$ and write down $x_m - x$ explicitly. Does Jacobi converge for every starting vector?
+\end{enumerate}
+\end{exercise}
+
+% \begin{problem}
+% \textbf{Norm vs.\ spectral radius.}
+% Let $R = \begin{bmatrix}0.5&10\\0&0.5\end{bmatrix}$.
+% \begin{enumerate}
+% \item Compute $\|R\|_1$, $\|R\|_\infty$, and $\rho(R)$.
+% \item Neither norm gives $\|R\|<1$. Does $x_{m+1} = Rx_m+c$ still converge? Justify using the convergence theorem, and compare with the Lemma about $\|R\|<1$.
+% \item Lemma 2 says there is an operator norm with $\|R\|_*\leq \rho(R)+\epsilon$. Why does this not contradict part (1)?
+% \end{enumerate}
+% \end{problem}
+
+% \begin{problem}
+% \textbf{Unpacking SOR.}
+% Starting from $(D-\omega\tilde L)x_{m+1} = ((1-\omega)D+\omega\tilde U)x_m+\omega b$:
+% \begin{enumerate}
+% \item Look at row $j$ and derive the componentwise formula
+% \[
+% x_{m+1,j} = (1-\omega)x_{m,j} + \frac{\omega}{a_{jj}}\Big(b_j - \sum_{k<j}a_{jk}x_{m+1,k} - \sum_{k>j}a_{jk}x_{m,k}\Big).
+% \]
+% \item Show that $\omega = 1$ gives Gauss--Seidel.
+% \item Interpret the formula as a weighted average of the old value $x_{m,j}$ and the Gauss--Seidel value.
+% \item For $A = \begin{bmatrix}2&-1\\-1&2\end{bmatrix}$, $b = \begin{bmatrix}1\\1\end{bmatrix}$, $x_0 = 0$, do one SOR step with $\omega = 1.2$.
+% \end{enumerate}
+% \end{problem}
+
+\begin{exercise}\textit{(Krylov spaces and finite termination of CG)}
+Let $A = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 4 \end{bmatrix}$
+and $\mathbf{b} = \begin{bmatrix} 1 \\ 1 \\ 1 \end{bmatrix}$.
+Run the conjugate gradient iteration (by hand) with $\mathbf{x}_0 = \mathbf{0}$, so that
+$\mathbf{r}_0 = \mathbf{b}$ and $\mathbf{p}_0 = \mathbf{r}_0$.
+Let $\mathcal{K}_k = \operatorname{span}\{\mathbf{b}, A\mathbf{b}, \dots, A^{k-1}\mathbf{b}\}$.
+
+\begin{enumerate}
+\item Compute $A\mathbf{b}$ and $A^2\mathbf{b}$.
+% \[
+% A\mathbf{b} = \begin{bmatrix} \answer{1} \\ \answer{1} \\ \answer{4} \end{bmatrix},
+% \qquad
+% A^2\mathbf{b} = \begin{bmatrix} \answer{1} \\ \answer{1} \\ \answer{16} \end{bmatrix}.
+% \]
+Find constants $c_0, c_1$ such that $A^2\mathbf{b} = c_1 A\mathbf{b} + c_0 \mathbf{b}$:
+% \[
+% c_1 = \answer{5}, \qquad c_0 = \answer{-4}.
+% \]
+Conclude that $A^2\mathbf{b} \in \mathcal{K}_2$, so $\mathcal{K}_3 = \mathcal{K}_2$.  What is $\dim \mathcal{K}_3$.%\answer{2}$.
+
+\item Do the first iteration of CG, using
+\[
+\alpha_0 = \frac{\mathbf{r}_0^T \mathbf{r}_0}{\mathbf{p}_0^T A \mathbf{p}_0},
+\qquad
+\mathbf{x}_1 = \mathbf{x}_0 + \alpha_0 \mathbf{p}_0,
+\qquad
+\mathbf{r}_1 = \mathbf{r}_0 - \alpha_0 A\mathbf{p}_0 .
+\]
+% \[
+% \alpha_0 = \answer{1/2}, \qquad
+% \mathbf{x}_1 = \begin{bmatrix} \answer{1/2} \\ \answer{1/2} \\ \answer{1/2} \end{bmatrix}, \qquad
+% \mathbf{r}_1 = \begin{bmatrix} \answer{1/2} \\ \answer{1/2} \\ \answer{-1} \end{bmatrix}.
+% \]
+\item Do the second iteration, using
+\[
+\beta_0 = \frac{\mathbf{r}_1^T \mathbf{r}_1}{\mathbf{r}_0^T \mathbf{r}_0},
+\qquad
+\mathbf{p}_1 = \mathbf{r}_1 + \beta_0 \mathbf{p}_0,
+\qquad
+\alpha_1 = \frac{\mathbf{r}_1^T \mathbf{r}_1}{\mathbf{p}_1^T A \mathbf{p}_1},
+\]
+and then $\mathbf{x}_2 = \mathbf{x}_1 + \alpha_1 \mathbf{p}_1$,
+$\mathbf{r}_2 = \mathbf{r}_1 - \alpha_1 A\mathbf{p}_1$.
+% \[
+% \beta_0 = \answer{1/2}, \qquad
+% \mathbf{p}_1 = \begin{bmatrix} \answer{1} \\ \answer{1} \\ \answer{-1/2} \end{bmatrix}, \qquad
+% \alpha_1 = \answer{1/2},
+% \]
+% \[
+% \mathbf{x}_2 = \begin{bmatrix} \answer{1} \\ \answer{1} \\ \answer{1/4} \end{bmatrix}, \qquad
+% \mathbf{r}_2 = \begin{bmatrix} \answer{0} \\ \answer{0} \\ \answer{0} \end{bmatrix}.
+% \]
+Verify directly that $A\mathbf{x}_2 = \mathbf{b}$.
+
+\item Although $A$ is $3 \times 3$, CG terminates after %$\answer{2}$
+how many steps?
+Explain, in terms of your answer to the first part, why CG could not have needed
+three steps. What does this say about the relationship between $\dim \mathcal{K}_k$
+and the step at which $\mathbf{r}_k = \mathbf{0}$?
+
+\begin{hint}
+Recall that $\mathbf{x}_k \in \mathcal{K}_k$ and that CG minimizes the energy norm
+of the error over $\mathcal{K}_k$. What happens once $\mathcal{K}_k$ stops growing?
+\end{hint}
+
+% \begin{expandable}
+% Since $\mathcal{K}_3 = \mathcal{K}_2$, the Krylov spaces stop growing after $k = 2$.
+% The exact solution $\mathbf{x}_* = A^{-1}\mathbf{b}$ lies in $\mathcal{K}_2$, so the
+% minimizer of the energy norm of the error over $\mathcal{K}_2$ is $\mathbf{x}_*$ itself
+% and $\mathbf{r}_2 = \mathbf{0}$. In general, CG terminates at the step $k$ equal to
+% $\dim \mathcal{K}_n$, the first $k$ at which $\mathcal{K}_k = \mathcal{K}_{k+1}$.
+% Here this is $2$ because $\mathbf{b}$ has components in only two eigenspaces of $A$.
+% \end{expandable}
+\end{enumerate}
+\end{exercise}
+
+\end{document}
