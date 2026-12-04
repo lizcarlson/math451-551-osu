@@ -1,7 +1,7 @@
 \documentclass{ximera}
 \begin{document}
 
-    \title{Lecture 20}
+    \title{Lecture 20 \& 21}
     
     \begin{abstract} 
         - Krylov subspaces \\
@@ -9,33 +9,297 @@
     \end{abstract}
     \maketitle
 
+\textit{See Lecture 38 from Trefethen \& Bau for additional reference}
+
+Iterative methods now open up a new way of understanding and computing solutions to problems.  Recall that an iterative method looks like, from last time,
+\begin{align*}
+    x_{n+1} = Rx_n+ c.
+\end{align*}
+For our first iteration, let $x_0 = 0$ (the methodology still holds for general $x_0$).  Then
+\begin{align*}
+    x_1 &= c \\
+    x_2 &= Rc + c \\
+    x_3 &= R(Rc+c) + c = R^2c+Rc+c
+    \\
+    &\vdots\\
+    x_{n+1} &= R^nc + R^{n-1}c + \cdots + Rc + c.
+\end{align*}
+So $x_1 \in \operatorname{span}\{c\}$, $x_2 = (R+I)c \in \operatorname{span}\{c, Rc\}$,  $x_3 \in \operatorname{span}\{c, Rc, R^2c\}$, and thus by induction, $x_{n+1} \in \operatorname{span}\{c, Rc, \ldots, R^{n}c\}$.  We call these spaces Krylov subspaces of the matrix $R$ and the vector $c$:
+\begin{definition}
+    The $n^{\text{th}}$ Krylov subspace is $\mathcal{K}_n(R,c) = \operatorname{span}\{c, Rc, R^2c, \dots, R^{n-1}c\}$, and $c, Rc, \dots, R^{n-1}c$ are called Krylov vectors.
+\end{definition}
+In this notation, $x_{n+1} \in \mathcal{K}_{n+1}(R,c)$.
+
+As we said last time, the iteration finds the solution of the fixed point problem $x^* = Rx^*+c$, or, rewriting, $(I-R)x^* = c$.  Write $B := I-R$, so this is the linear system $Bx^* = c$.  (For a splitting $A = M-K$ we have $B = M^{-1}A$ and $c = M^{-1}b$, so this is the system $Ax=b$ multiplied through by $M^{-1}$.)  The iterate $x_{n+1} = \sum_{k=0}^n R^kc$ is a particular vector in $\mathcal{K}_{n+1}(R,c)$, built from the Krylov vectors with every coefficient equal to $1$.  Moreover, the step the iteration takes is exactly the residual of $Bx=c$:
+\begin{align*}
+    Bx^*-Bx_n = c - Bx_n = c- (I-R)x_n = c +Rx_n - x_n = x_{n+1} - x_n.
+\end{align*}
+Finally, since $R = I-B$, every power $R^kc$ is a polynomial in $B$ applied to $c$ and vice versa, so $\mathcal{K}_n(R,c) = \mathcal{K}_n(B,c)$.
+
+The stationary iteration accepts one fixed vector in $\mathcal{K}_{n+1}$ (all coefficients $1$).  But $\mathcal{K}_{n+1}$ contains many other candidates.  Rather than accept this fixed choice, we can ask for the \emph{best} vector in the subspace, for some notion of best.  A method known as the conjugate gradient (CG) method does exactly this for symmetric positive definite matrices.  In particular, ``best'' will mean smallest error in the $A$-norm (defined below).
+
+The following schematic from Trefethen summarizes some of the most popular iterative methods and the problems they are designed to solve:
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{c|c|c}
+        & $Ax=b $ & $Ax=\lambda x$ \\ \hline
+         $A=A^*$& CG & Lanczos  \\\hline
+         $A\neq A^*$& GMRES, CGN, BCG & Arnoldi \\\hline 
+    \end{tabular}
+    \caption{Iterative algorithms categorization}
+    \label{tab:TrefSchematic_iterAlgs}
+\end{table}
+
+We will only discuss CG, which stands for conjugate gradient.  We will work with the system $Ax=b$, without any additional splitting.
+
+Assume $A$ is real, symmetric positive definite (SPD), i.e. $A=A^T$ and $x^TAx > 0$ for all $x \neq 0$.  Under this assumption we can define an inner product and a norm,
+\begin{align*}
+    \langle x, y \rangle_A = x^TAy, \qquad \|x\|_A = \sqrt{x^TAx},
+\end{align*}
+called the $A$-inner product and $A$-norm (or energy norm), respectively.
+
+We begin with a statement of the algorithm, then analyze it.  (The indexing in these notes differs from Trefethen \& Bau by a shift: $\alpha_k$ and $\beta_k$ belong to step $k$.)
+\begin{verbatim}
+    x_0 = 0, r_0 = b, p_0 = r_0
+    for k = 0, 1, 2, ...
+        alpha_k = (r_k^T r_k)/(p_k^T A p_k)        step length
+        x_{k+1} = x_k + alpha_k p_k                approximate solution
+        r_{k+1} = r_k - alpha_k A p_k              residual
+        beta_k  = (r_{k+1}^T r_{k+1})/(r_k^T r_k)  improvement this step
+        p_{k+1} = r_{k+1} + beta_k p_k             search direction
+\end{verbatim}
+Each iteration costs one matrix--vector product $Ap_k$ plus a few vector operations and inner products, and we only store a handful of vectors.  If $A$ is dense, a step costs $\mathcal{O}(m^2)$ flops, but if $A$ is sparse it can be as few as $\mathcal{O}(m)$.
+
+To derive the algorithm, consider
+\begin{align*}
+    \phi(x) = \frac12 x^TAx - x^Tb.
+\end{align*}
+The gradient is $\nabla \phi = Ax-b = -r$, where $r = b-Ax$ is the residual (recall from LSQ).  If $\nabla \phi = 0$, then $r =0$ and we have solved $Ax=b$!  Since $A$ is SPD, $\phi$ is a convex parabolic-type shape, so the solution $x^*$ is the unique minimizer.  So, we can solve $Ax=b$ by minimizing $\phi$.
+
+\textit{Minimizing along one direction.}  Suppose we are at $x$ and move along a direction $p$: $x' = x + \alpha p$.  Using $A=A^T$,
+\begin{align*}
+    \phi(x+\alpha p) &= \frac12 (x+\alpha p)^T A (x+\alpha p) - (x+\alpha p)^Tb
+    \\
+    &= \phi(x) + \frac12\left(\alpha x^TAp + \alpha p^TAx\right) + \frac12 \alpha^2p^TAp - \alpha p^Tb
+    \\
+    &= \phi(x) + \alpha p^T(Ax - b) + \frac12 \alpha^2p^TAp
+    \\
+    &= \phi(x) - \alpha p^Tr + \frac12 \alpha^2p^TAp. 
+\end{align*}
+This is a quadratic in $\alpha$ with positive leading coefficient ($p^TAp>0$), so its minimum is where the derivative vanishes:
+\begin{align*}
+    0 = \frac{d}{d\alpha} \phi(x+\alpha p) = -p^Tr + \alpha p^TAp
+    \quad\Longrightarrow\quad \alpha = \frac{p^Tr}{p^TAp}.
+\end{align*}
+Since $\phi$ is exactly quadratic, this is an \emph{exact} line search, not an approximation.  The new point is $x_{\text{new}} = x + \frac{p^Tr}{p^TAp}\,p$.
+
+Geometrically, the level sets $\{x:\phi(x) = c\}$ are ellipsoids, where $c \in \mathbb{R}$.  The line $x+\alpha p$ passes through level sets of various heights, and the optimal $\alpha$ picks the lowest one it touches, where the line is tangent to the level set.
+
+\begin{tikzpicture}[scale=1.3, >=stealth]
+  % level sets  x^T A x = gamma, A = diag(1,4): semi-axes sqrt(gamma) and sqrt(gamma)/2
+  \draw[gray!70, dashed]  (0,0) ellipse (0.707 and 0.354); % not reached by the line
+  \draw[blue!70!black, very thick] (0,0) ellipse (1.414 and 0.707); % tangent level set
+  \draw[gray!70] (0,0) ellipse (2.121 and 1.061);
+  \draw[gray!70] (0,0) ellipse (2.828 and 1.414);
+  \draw[gray!70] (0,0) ellipse (3.536 and 1.768);
+
+  % the line  x + alpha p  (starts at x = (1,1.5), direction p = (-1,-1/2))
+  \draw[thick] (-3,-0.5) -- (3.2,2.6);
+
+  % starting point x, direction p, tangent point, minimizer x*
+  \fill (1,1.5) circle (1.5pt) node[above right] {$x$};
+  \draw[->, thick, red!70!black] (1,1.5) -- (0.15,1.075) node[below left] {$p$};
+  \fill[blue!70!black] (-1,0.5) circle (1.5pt)
+        node[above left] {$x+\alpha p$};
+  \fill (0,0) circle (1.2pt) node[below right] {$x^*$};
+
+  % residual at the tangent point: -grad(phi) is perpendicular to the line
+  \draw[->, thick, green!50!black] (-1,0.5) -- (-0.65,-0.2) node[right] {$r_{\mathrm{new}}$};
+
+  % labels
+  \node[blue!70!black, font=\small] at (-2.3,0.95) {lowest level set touched};
+  \node[gray, font=\small] at (3.1,-1.2) {larger $\phi$};
+  \draw[->, gray] (2.7,-1.05) -- (3.15,-0.35);
+\end{tikzpicture}
+
+\begin{remark}
+The slope of $g(\alpha)=\phi(x+\alpha p)$ at $\alpha=0$ is $-p^Tr$.  So $\alpha = 0$ is optimal only if $p^Tr=0$, i.e.\ if $x$ is already optimal along that line.  We only search along directions where it is not.
+\end{remark}
+
+Notice also that the new residual is $r_{\text{new}} = b - A(x+\alpha p) = r - \alpha Ap$, and
+\begin{align*}
+    p^Tr_{\text{new}} = p^Tr - \frac{p^Tr}{p^TAp}\,p^TAp = 0,
+\end{align*}
+so the new residual is orthogonal to the direction we just searched.
+
+\textit{Where steepest descent fails.}  The simplest choice of direction is the downhill direction $p = r = -\nabla\phi$, repeated at every step.  By the computation above, $r_{k+1}\perp r_k$, but $r_{k+2}$ is generally not orthogonal to $r_k$: each new line search partly undoes the previous ones, and the iterates zigzag across a long narrow valley.  The convergence rate is $\left(\frac{\kappa-1}{\kappa+1}\right)^k$, which is slow when $\kappa$ (where, yes, $\kappa = \kappa(A)$, the condition number) is large.
+
+\textit{How CG helps:}  We do not want to trod old territory.  Instead of minimizing along one direction at a time, we want $x_k$ to be the minimizer over the whole affine set $x_0 + \operatorname{span}\{p_0, \ldots, p_{k-1}\}$.  Expanding $\phi$ exactly as above,
+\begin{align*}
+    \phi\Big(x_0 + \sum_i \alpha_i p_i\Big) = \phi(x_0) + \sum_i \Big(-\alpha_i p_i^Tr_0 + \frac12 \alpha_i^2 p_i^TAp_i\Big) + \sum_{i<j} \alpha_i\alpha_j p_i^T Ap_j.
+\end{align*}
+If $p_i^TAp_j = 0$ for all $i \neq j$, the cross terms vanish and this splits into $k$ independent copies of the one-direction problem, each minimized separately with $\alpha_i = p_i^Tr_0/p_i^TAp_i$.  The condition $\langle p_i, p_j\rangle_A = 0$ says the directions are $A$-\emph{conjugate}.  %\textcolor{red}{Draw a picture of ellipses here: in coordinates $y = A^{1/2}x$ the level sets are circles and $A$-conjugate directions are orthogonal.}
+
+\begin{tikzpicture}[scale=0.7, >=stealth]
+
+  %%%%%%%%%%%%%%%%%%%%  LEFT: x-coordinates  %%%%%%%%%%%%%%%%%%%%
+  \begin{scope}
+    \node[font=\small] at (0,-2.6) {$x$-coordinates: ellipses};
+    % level sets x^T A x = gamma, A = diag(1,4)
+    \draw[gray!70]            (0,0) ellipse (3.162 and 1.581); % gamma = 10 (through x_0)
+    \draw[gray!70]            (0,0) ellipse (2.449 and 1.225); % gamma = 6
+    \draw[blue!70!black, thick] (0,0) ellipse (1.414 and 0.707); % gamma = 2 (tangent at x_1)
+
+    % CG path: x_0 --p_0--> x_1 --p_1--> x^*
+    \draw[->, very thick, red!70!black]  (-1,-1.5) -- (1,-0.5)
+          node[midway, below right, font=\small] {$p_0$};
+    \draw[->, very thick, green!50!black] (1,-0.5) -- (0,0)
+          node[midway, above right, font=\small] {$p_1$};
+
+    \fill (-1,-1.5) circle (1.8pt) node[below left]  {$x_0$};
+    \fill (1,-0.5)  circle (1.8pt) node[below right] {$x_1$};
+    \fill (0,0)     circle (1.8pt) node[above left]  {$x^*$};
+  \end{scope}
+
+  %%%%%%%%%%%%%%%%%%%%  RIGHT: y = A^{1/2} x  %%%%%%%%%%%%%%%%%%%%
+  \begin{scope}[xshift=9cm]
+    \node[font=\small] at (0,-3.6) {$y=A^{1/2}x$: circles};
+    % level sets |y|^2 = gamma
+    \draw[gray!70]            (0,0) circle (3.162);
+    \draw[gray!70]            (0,0) circle (2.449);
+    \draw[blue!70!black, thick] (0,0) circle (1.414);
+
+    % same path in y-coordinates: y_0 = (-1,-3), y_1 = (1,-1), y^* = 0
+    \draw[->, very thick, red!70!black]  (-1,-3) -- (1,-1)
+          node[midway, below right, font=\small] {$A^{1/2}p_0$};
+    \draw[->, very thick, green!50!black] (1,-1) -- (0,0)
+          node[midway, above right, font=\small] {$A^{1/2}p_1$};
+
+    % right-angle mark at y_1
+    \draw (0.753,-1.247) -- (0.506,-1.0) -- (0.753,-0.753);
+
+    \fill (-1,-3) circle (1.8pt) node[below left]  {$y_0$};
+    \fill (1,-1)  circle (1.8pt) node[right]       {$y_1$};
+    \fill (0,0)   circle (1.8pt) node[above left]  {$y^*$};
+  \end{scope}
+
+  % arrow between panels
+  \draw[->, thick] (3.8,0) -- (5.2,0) node[midway, above, font=\small] {$A^{1/2}$};
+
+\end{tikzpicture}
+
+With conjugate directions, $\alpha_i = p_i^Tr_i/p_i^TAp_i$ gives the same number, since $r_i = r_0 - \sum_{l<i}\alpha_lAp_l$ and $p_i^TAp_l=0$ for $l<i$ imply $p_i^Tr_i = p_i^Tr_0$.  This is the form we use, because it only needs the current residual.
+
+\begin{theorem}\label{thm:invariant}
+Let $x_{j+1} = x_j + \alpha_jp_j$ with $\alpha_j = p_j^Tr_j/p_j^TAp_j$.  If $p_0,\dots,p_{k-1}$ are mutually $A$-conjugate, then $r_k\perp\operatorname{span}\{p_0,\dots,p_{k-1}\}$.  Equivalently, $x_k$ minimizes $\phi$ over $x_0+\operatorname{span}\{p_0,\dots,p_{k-1}\}$.
+\end{theorem}
+\begin{proof}
+Induct on $k$.  For $k=1$ this is the line search condition $p_0^Tr_1=0$.  Assume the claim for $k$.  For $j<k$, $p_j^Tr_{k+1} = p_j^Tr_k - \alpha_kp_j^TAp_k = 0 - 0$, by the induction hypothesis and conjugacy.  Also $p_k^Tr_{k+1}=0$ by the choice of $\alpha_k$.  For the equivalence: the gradient of $\phi$ at $x_k$ is $-r_k$, and $\phi$ is convex, so $x_k$ minimizes $\phi$ over the affine set exactly when the gradient is orthogonal to the directions of the set.
+\end{proof}
+
+
+We have optimally chosen each $\alpha_i$; the question is now, \textit{how do we choose the directions $p_i$?}
+The only raw material available is the residual $r_k=-\nabla\phi(x_k)$.  \textcolor{red}{By the Theorem it is orthogonal to $p_0, \ldots, p_{k-1}$, but it is NOT $A$-conjugate to them!}  So we apply Gram--Schmidt in the $A$-inner product to $r_k$ (no normalization needed):
+\begin{align*}
+    p_k = r_k - \sum_{j<k}\frac{p_j^TAr_k}{p_j^TAp_j}\,p_j, \qquad p_0=r_0.
+\end{align*}
+If $r_k\neq 0$, then $r_k$ is orthogonal to $p_0,\dots,p_{k-1}$ and so is not in their span: it is a genuinely new direction.  This sum looks expensive, since it involves all previous directions.  \textbf{The miracle of CG is that all terms in the sum but the last term vanish!}
+\begin{itemize}
+    
+\item \textit{Residuals orthogonal:}  Since $r_j\in\operatorname{span}\{p_0,\dots,p_j\}$ and $r_k\perp\operatorname{span}\{p_0,\dots,p_{k-1}\}$, we get $r_k^Tr_j=0$ for $j<k$.
+\item \textit{$\alpha_i \neq 0$:} Because $p_j=r_j+(\text{combination of earlier }p_i)$ and $r_j\perp p_i$ for $i<j$,
+\begin{align*}
+    p_j^Tr_j = r_j^Tr_j \quad\Longrightarrow\quad \alpha_j=\frac{r_j^Tr_j}{p_j^TAp_j}>0 \text{ whenever } r_j\neq0.
+\end{align*}
+
+\item \textit{Sum collapses}  From $r_{j+1}=r_j-\alpha_jAp_j$ we have $Ap_j=(r_j-r_{j+1})/\alpha_j$, so, using $A=A^T$,
+\begin{align*}
+    p_j^TAr_k = (Ap_j)^Tr_k = \frac{(r_j-r_{j+1})^Tr_k}{\alpha_j}.
+\end{align*}
+By orthogonality of the residuals this is $0$ unless $j+1=k$.  Only the last term of the Gram--Schmidt sum survives:
+\begin{align*}
+    p_k = r_k+\beta_{k-1}p_{k-1}, \qquad \beta_{k-1} = -\frac{p_{k-1}^TAr_k}{p_{k-1}^TAp_{k-1}}.
+\end{align*}
+Now $p_{k-1}^TAr_k=-r_k^Tr_k/\alpha_{k-1}$ by the display above, and $p_{k-1}^TAp_{k-1}=r_{k-1}^Tr_{k-1}/\alpha_{k-1}$ by the definition of $\alpha_{k-1}$.  Therefore
+\begin{align*}
+    \beta_{k-1}=\frac{r_k^Tr_k}{r_{k-1}^Tr_{k-1}}.
+\end{align*}
+Finally, $p_k^Tr_k = r_k^Tr_k + \beta_{k-1}p_{k-1}^Tr_k = r_k^Tr_k$, because $p_{k-1}^Tr_k=0$, so $\alpha_k = r_k^Tr_k/p_k^TAp_k$.  \textbf{These are exactly the formulas in the algorithm at the start of the lecture.}
+\end{itemize}
+
+\begin{remark}
+The quantity $p_{k-1}^TAr_k$ is generally nonzero: the line search makes $r_k\perp p_{k-1}$ in the ordinary inner product, not in the $A$-inner product.  It is the (negative) numerator of $\beta_{k-1}$.
+\end{remark}
+
+\subsection*{Krylov subspaces and optimality}
+
+Each $r_{k+1}=r_k-\alpha_kAp_k$ and $p_{k+1} = r_{k+1}+\beta_kp_k$, so by induction $r_k, p_k\in\mathcal{K}_{k+1}(A,r_0)$, and
+\begin{align*}
+    \operatorname{span}\{p_0,\dots,p_{k-1}\}=\operatorname{span}\{r_0,\dots,r_{k-1}\}=\mathcal{K}_k(A,r_0)=\operatorname{span}\{r_0,Ar_0,\dots,A^{k-1}r_0\}.
+\end{align*}
+(The $p_j$ are $A$-conjugate, hence linearly independent, so the dimensions match.)  Here $r_0 = b$ since $x_0=0$.  Theorem~\ref{thm:invariant} then says that $x_k$ minimizes $\phi$ over $x_0+\mathcal{K}_k$.  With $e=x-x^*$ and $b = Ax^*$,
+\begin{align*}
+    \phi(x)-\phi(x^*)=\tfrac12\|e\|_A^2,
+\end{align*}
+so \textbf{$x_k$ minimizes the energy norm of the error over $x_0+\mathcal{K}_k$}.  Compare this with the stationary iteration at the start of the lecture, which just took a fixed vector in the same kind of space.
+
+Since $\dim\mathcal{K}_k\le m$ for an $m\times m$ matrix, CG terminates with $r_k=0$ in at most $m$ steps in exact arithmetic.  In floating point the orthogonality is gradually lost, so in practice we treat CG as an iterative method and stop once $\|r_k\|/\|b\|$ is small.
+
+\textit{Convergence rate of CG?} \textbf{\textit{(do not need to know this for the exam, but useful to know CG terminates in a finite number of steps)}}
+Every vector in $x_0+\mathcal{K}_k$ has error $e_k=q(A)e_0$ for a polynomial $q$ of degree $\le k$ with $q(0)=1$ (because $r_0 = -Ae_0$), and CG picks the best one in the $A$-norm.  Expanding $e_0$ in eigenvectors of $A$,
+\begin{align*}
+    \frac{\|e_k\|_A}{\|e_0\|_A}\le \min_{q}\max_{\lambda\in\Lambda(A)}|q(\lambda)|
+    \le 2\left(\frac{\sqrt\kappa-1}{\sqrt\kappa+1}\right)^k,
+\end{align*}
+where the last step uses Chebyshev polynomials on $[\lambda_{\min},\lambda_{\max}]$ (the minimum and maximum eigenvalues of $A$, respectively), and again $\kappa = \kappa(A)$, the condition number.  Recall from earlier that steepest descent has the same form with $\kappa$ in place of $\sqrt\kappa$.  Two consequences:
+\begin{itemize}
+    \item If $A$ has only $d$ distinct eigenvalues $\lambda_1,\dots,\lambda_d$, take $q(z)=\prod_i(1-z/\lambda_i)$, which has degree $d$, $q(0)=1$, and vanishes on the spectrum.  So CG converges in at most $d$ steps.
+    \item If the eigenvalues form a few tight clusters, a low-degree polynomial with $q(0)=1$ can be small on all of them, so CG converges much faster than the $\sqrt\kappa$ bound suggests.
+\end{itemize}
+
+\vspace{0.2in}
+
+\textit{A new idea: preconditioning}
+
+The bounds above say that convergence depends on the spectrum of $A$, so we change the problem to improve the spectrum.  Choose an SPD matrix $M\approx A$ that is cheap to solve with, and write $M=CC^T$.  Apply CG to the equivalent SPD system
+\begin{align*}
+    (C^{-1}AC^{-T})\,y = C^{-1}b, \qquad x = C^{-T}y.
+\end{align*}
+The matrix $C^{-1}AC^{-T}$ is symmetric and has the same eigenvalues as $M^{-1}A$, so the bound now involves $\kappa(M^{-1}A)$.  (Note that $M^{-1}A$ itself is generally not symmetric, so we cannot apply CG to it directly.  In practice one writes the algorithm so that it only needs solves with $M$, never $C$.)  Two extremes: $M=A$ gives $\kappa=1$, but applying $M^{-1}$ is the original problem, and $M=I$ changes nothing.  The Jacobi preconditioner $M=\operatorname{diag}(A)$ costs almost nothing and helps when the diagonal entries of $A$ vary widely in size.  Note the connection to the splittings from last time: for a splitting $A=M-K$ we have $M^{-1}A=I-R$, so the matrix $B$ above is exactly the preconditioned matrix.
+
+% \begin{exercise}
+% Let $A=\begin{bmatrix}2&0\\0&8\end{bmatrix}$, $b=(1,1)^T$, $x_0=0$. Run steepest descent and CG for two steps each and compare the errors in the $A$-norm.
+% \end{exercise}
+
+\end{document}
+\end{document}
 Iterative methods now open up a new way of understanding and computing solutions to problems.  Notably, let's recall that an iterative method looks like, from last time
 \begin{align*}
-    x_{n+1} = Rx_n+ b
+    x_{n+1} = Rx_n+ c
 \end{align*}
 For our first iteration, let $x_0 = 0$ (the methodology will still hold for general $x_0$).  Then, note that
 \begin{align*}
-    x_1 &= b \\
-    x_2 &= Rb + b \\
-    x_3 &= R(Rb+b) + b = R^2b+Rb+b
+    x_1 &= c \\
+    x_2 &= Rc + c \\
+    x_3 &= R(Rc+c) + c = R^2c+Rc+c
     \\
     &\vdots\\
-    x_{n+1} &= R^nb + R^{n-1}b + \cdots + Rb + b.
+    x_{n+1} &= R^nc + R^{n-1}c + \cdots + Rc + c.
 \end{align*}
-This means that $x_1 = b$, whose span is a one-dimensional subspace; trivially,  $x_1 \in \text{span}
-\{b\}$.  Then, $x_2 = Rb + b = (R+I)b$, or trivially $x_2$ lives in $\text{span}
-\{b, Rb\}$.  Then, $x_3$ lives in $\text{span}
-\{b, Rb, R^2b\}$.  Inducting, we can see that $x_{n+1} \in \text{span}
-\{b, Rb, R^2b, \ldots, R^{n-1}b, R^{n}b\}$.  We call these spaces Krylov subspaces of a matrix $R$ and vector $b$, specifically, 
+This means that $x_1 = c$, whose span is a one-dimensional subspace; trivially,  $x_1 \in \text{span}
+\{c\}$.  Then, $x_2 = Rc + c = (R+I)c$, or trivially $x_2$ lives in $\text{span}
+\{c, Rc\}$.  Then, $x_3$ lives in $\text{span}
+\{c, Rc, R^2c\}$.  Inducting, we can see that $x_{n+1} \in \text{span}
+\{c, Rc, R^2c, \ldots, R^{n-1}c, R^{n}c\}$.  We call these spaces Krylov subspaces of a matrix $R$ and vector $c$, specifically, 
 \begin{definition}
-    The $n^{\text{th}}$ Krylov subspace $\mathcal{K}_n(R,b) = \text{span}\{b, Rb, R^2b, \dots, R^{n-1}b\}$.
+    The $n^{\text{th}}$ Krylov subspace $\mathcal{K}_n(R,c) = \text{span}\{c, Rc, R^2c, \dots, R^{n-1}c\}$.
 \end{definition}
 
-Note that the iteration, as we said last time, finds the solution to the fixed point problem $x^* = Rx^*+b$, or, rewriting, $(I-R)x^* = b$; notice that this is of the form $Ax^* =b$.  Indeed, then, the Krylov vectors, written explicitly as $x_{n+1} = \sum\limits_{k=0}^n R^kb$, themselves are an approximation of this solution:
+Note that the iteration, as we said last time, finds the solution to the fixed point problem $x^* = Rx^*+c$, or, rewriting, $(I-R)x^* = c$; notice that this is of the form $Bx^* =c$.  Indeed, then, the Krylov vectors, written explicitly as $x_{n+1} = \sum\limits_{k=0}^n R^kc$, themselves are an approximation of this solution:
 \begin{align*}
-    Ax^*-Ax_n = b - Ax_n = b- (I-R)x_n = b +Rx_n - x_n = x_{n+1} - x_n.
+    Bx^*-Ax_n = c - Bx_n = c- (I-R)x_n = c +Rx_n - x_n = x_{n+1} - x_n.
 \end{align*}
-In other words, the step taken in the iteration is exactly the residual $b-Ax_n$.
+In other words, the step taken in the iteration is exactly the residual $c-Bx_n = c-(I-R)x_n$.
 
 In general, we will touch on some of the following iterative algorithms, which fit in the following schematic from Trefethen:
 \begin{table}[]
@@ -49,24 +313,185 @@ In general, we will touch on some of the following iterative algorithms, which f
     \label{tab:TrefSchematic_iterAlgs}
 \end{table}
 
-We will first discuss CG, which stands for conjugate gradient.  Assume $A$ is real, symmetric positive definite.  This means that $x^TAx > 0$ for all $x \neq 0$.  Under this assumption, we can define a norm, as well as an inner product:
+We will only discuss CG, which stands for conjugate gradient.  
+
+Assume $A$ is real, symmetric positive definite.  Recall this means that $x^TAx > 0$ for all $x \neq 0$.  Under this assumption, we can define a norm, as well as an inner product:
 \begin{align*}
     \langle x, y \rangle = x^TAy, \; \|x\|_A = \sqrt{x^TAx}.
 \end{align*}
-These are called the $A$-inner product and $A$-norm, respectively.  The vector error we are going to consider is $e_nx^*-x_n$, the error from the iteration step from earlier in the lecture.
+These are called the $A$-inner product and $A$-norm, respectively.  %The vector error we are going to consider is $e_n= x^*-x_n$, the error from the iteration step from earlier in the lecture.
 
-We begin with a statement of the algorithm, then will analyze (following Trefethen):
+We begin with a statement of the algorithm, then will analyze:
 \begin{verbatim}
     x_0 = 0, r_0 = b, p_0 = r_0
     for n = 1, 2, 3, ...
         a_n = (r_{n-1}^Tr_{n-1})/(p_{n-1}^TAp_{n-1})    step length
-        x_n = x_{n-1} +a_n*p_{n-1}      approx solution
-        r_n = r_{n-1} - a_nAp_{n-1}     residual
-        b_n = (r_n^Tr_n)/(r_{n-1}^Tr_{n-1})     improvement this step
-        p_n = r_n + b_np_{n-1}      search direction        
+        x_n = x_{n-1} +a_n*p_{n-1}                  approx solution
+        r_n = r_{n-1} - a_nAp_{n-1}                 residual
+        b_n = (r_n^Tr_n)/(r_{n-1}^Tr_{n-1})         improvement this step
+        p_n = r_n + b_np_{n-1}                      search direction        
 \end{verbatim}
 
 Note that if $A$ is dense, the most expensive this can get is $\mathcal{O}(m^2)$ at each iteration, but if it is sparse, it might be computed in as few as $\mathcal{O}(m)$ flops per step in the loop.
+
+How do we derive this?  Well, let us consider that we would like to find a fixed point, using the past to point us to a ``good" direction at the next iteration.  Let us consider the form
+\begin{align*}
+    \phi(x) = \frac12 x^TAx - x^Tb.
+\end{align*}
+Notice that $\nabla \phi = Ax-b$, which is the residual for the $-r = Ax-b$, as we have defined it before.  If $\nabla \phi = 0$, this implies that $r =0$, and thus we have found the solution to $Ax=b$!
+
+We can rewrite any old vector $x' = x + \alpha p$, where $\alpha$ is a constant and $p$ is some direction.  Then, notice that
+\begin{align*}
+    \phi(x+\alpha p) &= \frac12 (x+\alpha p)^T A (x+\alpha p) - (x+\alpha p)^Tb
+    \\
+    &= \frac12 x^TAx - x^Tb + \frac12\left(x^TA\alpha p + \alpha p^TAx\right) + \frac12 \alpha^2p^TAp - \alpha p^Tb
+    \\
+    &= \phi(x) + \alpha p^TAx - \alpha p^T b + \frac12 \alpha^2p^TAp
+    \\
+    &= \phi(x) + \alpha p^T(Ax - b) + \frac12 \alpha^2p^TAp 
+    \\
+    &= \phi(x) - \alpha p^Tr + \frac12 \alpha^2p^TAp. 
+\end{align*}
+We know from before, that $\phi$ is at the optimal value when its gradient is $0$.  So, we can take the derivative of this expression with respect to $\alpha$ (which is a directional derivative; even though not a full gradient, its derivative at the optimum still has to be $0$):
+\begin{align*}
+    0 = \frac{d}{d\alpha} \phi(x+\alpha p) &= -p^Tr + \alpha p^TAp
+    \\
+    \implies \; \alpha &= \frac{p^Tr}{p^TAp}.
+\end{align*}
+
+This implies my new guess should be 
+\begin{align*}
+    x_{n+1} = x_n + \frac{p^Tr}{p^TAp} p;
+\end{align*}
+note that this is a first order approximation of the gradient starting from $x_n$ and moving in a direction $p$ to make the step along the direction $p$ best as possible.   In particular, the geometry is the following: consider the level sets of $\phi$ are, indeed, ellipsoids.  (Recall that a level set is $\{x:\phi(x) = c\}$ for some $c \in \mathbb{R}$.)  Treat $x+\alpha p$ as a line in the domain. By minimizing the expression above, we are finding an $\alpha$ such that $x+\alpha p$ intersects a level set $\{x:\phi(x) = c\}$ for the lowest possible $c$ value.
+ 
+ Notice also this implies that, since $r_{old} = b-Ax_n$, notice now that $r_{new} = b-A(x_n + \frac{p^Tr_{old}}{p^TAp} p) = r_{old} - \frac{p^Tr_{old}}{p^TAp} Ap,$ and that 
+\begin{align*}
+    p^Tr_{new} &= p^Tb - p^TAx_n - \frac{p^Tr_{old}}{p^TAp} \|p\|_A^2
+    \\
+    &= p^Tr_{old} - p^Tr_{old} = 0,
+\end{align*}
+meaning the new residual is orthogonal to $p$.
+
+The idea of conjugate gradient method is to now apply this method to make sure we are minimized with respect to ALL previous iterates, not just the previous direction; we do not want to trod ``old territory."  Consequently, think about minimizing $\phi$ over an entire affine set, $x_0 + \text{span}(p_0, \ldots, p_{k-1})$.  Then, we can expand, using the same math as above, 
+\begin{align*}
+    \phi(x_0 + \sum \alpha_i p_i) = \phi(x_0) + \sum_i (-\alpha_i p_i^Tr_0 + \frac12 \alpha_i^2 p_i^TAp_i) + \sum_{i<j} \alpha_i\alpha_j p_i^T Ap_j.
+\end{align*}
+In particular, notice that if $p_i^TAp_j = 0$ for all $i \neq j$, then I get something that looks exactly like the original 1-direction minimization problem, but $k$ different versions thereof.  Indeed, notice that this means that $\langle p_i, p_j\rangle_A = 0$, i.e. $p_i$ and $p_j$ are $A$-conjugate.  \textcolor{red}{Draw a picture of ellipses here.}
+
+Again, notice that, if we make such an assumption on the $p_i$'s, then $r_0$ will be orthogonal to $p_1,\ldots, p_k$.  Moreover we have, 
+\begin{align*}
+    \phi(x_0 + \alpha_0p_0) \; \implies x_1 = x_0 + \alpha_0p_0
+\end{align*}
+which we showed before ensures that $r_1 \perp \text{span}{p_0}.$. Then, for the second iterate, 
+\begin{align*}
+    \phi((x_1) + \alpha_1p_1) = \phi(x_0 + \alpha_0p_0 + \alpha_1p_1).
+\end{align*}
+Choosing $p_2$ $A$-conjugate to $p_1$, we therefore have that $\alpha_1 = \frac{p_1^Tr_1}{p_1^TA p_1}$.  Notice then that both $r_1 \perp \text{span}\{p_0,p_1\}$ and $r_2\perp \text{span}\{p_0,p_1\}$.
+
+This approach will continue as we move forward, indeed, $r_k \perp \text{span}\{p_0, \ldots, p_{k-1}\}$.
+
+% Now, let's go back to the construction of the $p$'s. In particular, we can do this using Gram-Schmidt in the $A$-inner product:
+% \begin{align*}
+%     p_2 = p_2 - \frac{p_2^TAp_1}{p_1^TAp_1}p_1,
+% \end{align*}
+% and in general, the formula becomes
+% \begin{align*}
+%     p_k = p_k - \sum\limits_{j<k} \frac{p_j^TAp_k}{p_j^TAp_j}p_j.
+% \end{align*}
+
+
+
+
+
+
+
+
+
+
+% ------------------------------------------------------------------
+% Paste this in place of everything from "Again, notice that, if we
+% make such an assumption..." through the end of your draft
+% (i.e. up to the commented-out Arnoldi block).
+% Indexing: x_{k+1} = x_k + alpha_k p_k, so the verbatim block's
+% a_n, b_n correspond to alpha_{n-1}, beta_n below.
+% ------------------------------------------------------------------
+
+\begin{remark}
+Why $\alpha$ is forced, and why it is not $0$. The slope of $g(\alpha)=\phi(x+\alpha p)$ at $\alpha=0$ is $-p^Tr$, so the vertex of the parabola is at $\alpha = p^Tr/p^TAp$. This is $0$ only if $p^Tr=0$, i.e.\ if $x$ is already optimal along that line. We only search along directions where it is not. Since $\phi$ is exactly quadratic, this is an exact line search, not a first-order approximation.
+\end{remark}
+
+To summarize all that we have said:
+\begin{theorem}\label{thm:invariant}
+If $p_0,\dots,p_{k-1}$ are mutually $A$-conjugate and each $\alpha_j=p_j^Tr_j/p_j^TAp_j$, then $r_k\perp\text{span}\{p_0,\dots,p_{k-1}\}$. Equivalently, $x_k$ minimizes $\phi$ over $x_0+\text{span}\{p_0,\dots,p_{k-1}\}$.
+\end{theorem}
+% \begin{proof}
+% Induct on $k$. For $k=1$ this is the line-search condition $p_0^Tr_1=0$. Assume it for $k$. Then $p_j^Tr_{k+1}=0$ for $j<k$ by the computation above, and $p_k^Tr_{k+1}=p_k^Tr_k-\alpha_kp_k^TAp_k=0$ by the choice of $\alpha_k$.
+% \end{proof}
+
+% Geometrically, in the coordinates $y=A^{1/2}x$ the level sets of $\phi$ are spheres and $A$-conjugate directions are orthogonal. The center $x^*$ lies along the $A$-perpendicular from the tangent point, not along the Euclidean normal. This is why steepest descent, whose successive directions are Euclidean-perpendicular, zigzags.
+
+
+The only raw material available is the residual $r_k=-\nabla\phi(x_k)$. \textcolor{red}{Notice that while it is orthogonal to the directions $p_0, \ldots, p_{k-1}$, it is NOT $A$-conjugate!}. Apply Gram--Schmidt in the $A$-inner product to $r_k$ (no normalization is needed):
+\begin{align*}
+    p_k = r_k - \sum_{j<k}\frac{p_j^TAr_k}{p_j^TAp_j}\,p_j, \qquad p_0=r_0.
+\end{align*}
+By Theorem~\ref{thm:invariant}, $r_k\perp p_0,\dots,p_{k-1}$, so $r_k$ is a genuinely new direction until $r_k=0$.
+
+\textbf{Residuals are orthogonal.} Since $r_j\in\text{span}\{p_0,\dots,p_j\}$ and $r_k\perp\text{span}\{p_0,\dots,p_{k-1}\}$, we get $r_k^Tr_j=0$ for $j<k$.
+
+\textbf{We can divide by $\alpha_j$.} Because $p_j=r_j+(\text{combination of earlier }p_i)$ and $r_j\perp p_i$ for $i<j$,
+\begin{align*}
+    p_j^Tr_j = r_j^Tr_j \quad\Longrightarrow\quad \alpha_j=\frac{r_j^Tr_j}{p_j^TAp_j}>0 \text{ whenever } r_j\neq0.
+\end{align*}
+
+\textbf{The sum collapses.} From $r_{j+1}=r_j-\alpha_jAp_j$ we have $Ap_j=(r_j-r_{j+1})/\alpha_j$, so
+\begin{align*}
+    p_j^TAr_k = (Ap_j)^Tr_k = \frac{(r_j-r_{j+1})^Tr_k}{\alpha_j}.
+\end{align*}
+By orthogonality of the residuals this is $0$ unless $j+1=k$. Only the last term of the Gram--Schmidt sum survives:
+\begin{align*}
+    p_k = r_k+\beta_kp_{k-1}, \qquad \beta_k = -\frac{p_{k-1}^TAr_k}{p_{k-1}^TAp_{k-1}}.
+\end{align*}
+Using $p_{k-1}^TAr_k=-r_k^Tr_k/\alpha_{k-1}$ and $p_{k-1}^TAp_{k-1}=r_{k-1}^Tr_{k-1}/\alpha_{k-1}$ (here $p_{k-1}^Tr_k=0$ is used), this becomes
+\begin{align*}
+    \beta_k=\frac{r_k^Tr_k}{r_{k-1}^Tr_{k-1}}, \qquad \alpha_k = \frac{r_k^Tr_k}{p_k^TAp_k}.
+\end{align*}
+These are exactly the formulas in the algorithm at the start of the lecture.
+
+\begin{remark}
+The quantity $p_{k-1}^TAr_k$ is generally nonzero: the line search makes $r_k\perp p_{k-1}$ in the ordinary inner product, not in the $A$-inner product. It is the numerator of $\beta_k$.
+\end{remark}
+
+\subsection*{Krylov subspaces and optimality}
+
+Each $r_{k+1}=r_k-\alpha_kAp_k$ and $p_k\in\text{span}\{r_0,\dots,r_k\}$, so by induction
+\begin{align*}
+    \text{span}\{p_0,\dots,p_{k-1}\}=\text{span}\{r_0,\dots,r_{k-1}\}=\mathcal{K}_k(A,r_0)=\text{span}\{r_0,Ar_0,\dots,A^{k-1}r_0\}.
+\end{align*}
+Theorem~\ref{thm:invariant} then says that $x_k$ minimizes $\phi$ over $x_0+\mathcal{K}_k$. With $e=x-x^*$,
+\begin{align*}
+    \phi(x)-\phi(x^*)=\tfrac12\|e\|_A^2,
+\end{align*}
+so \textbf{$x_k$ minimizes the energy norm of the error over $x_0+\mathcal{K}_k$}. Since the $p_j$ are $n$ mutually $A$-conjugate (hence independent) vectors, CG terminates in at most $n$ steps in exact arithmetic.
+
+\textit{Convergence of CG}
+Every vector in $x_0+\mathcal{K}_k$ has error $e_k=q(A)e_0$ for a polynomial $q$ of degree $\le k$ with $q(0)=1$, and CG picks the best one in the $A$-norm. Expanding $e_0$ in eigenvectors of $A$,
+\begin{align*}
+    \frac{\|e_k\|_A}{\|e_0\|_A}\le \min_{q}\max_{\lambda\in\Lambda(A)}|q(\lambda)|
+    \le 2\left(\frac{\sqrt\kappa-1}{\sqrt\kappa+1}\right)^k,
+    \qquad \kappa=\frac{\lambda_{\max}}{\lambda_{\min}},
+\end{align*}
+where the last step uses Chebyshev polynomials on $[\lambda_{\min},\lambda_{\max}]$. Steepest descent has the same form with $\kappa$ in place of $\sqrt\kappa$. If the eigenvalues form a few tight clusters, a low-degree polynomial with $q(0)=1$ can be small on all of them, so CG converges much faster than this bound suggests.
+
+\subsection*{Preconditioning}
+
+The bound says convergence depends on the spectrum of $A$, so we change the problem to improve it. Choose an SPD matrix $M\approx A$ that is cheap to solve with, and apply CG to the equivalent system with $M^{-1}A$. The bound then involves $\kappa(M^{-1}A)$. Two extremes: $M=A$ gives $\kappa=1$ but applying $M^{-1}$ is the original problem, and $M=I$ changes nothing. The Jacobi preconditioner $M=\text{diag}(A)$ costs almost nothing and helps when the diagonal entries of $A$ vary widely in size.
+
+% \begin{exercise}
+% Let $A=\begin{bmatrix}2&0\\0&8\end{bmatrix}$, $b=(1,1)^T$, $x_0=0$. Run steepest descent and CG for two steps each and compare the errors in the $A$-norm.
+% \end{exercise}
+
 
 
 
